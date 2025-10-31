@@ -5,7 +5,7 @@ A complete CSV management system with upload processing, multi-currency support,
 ## Live Demo & Video
 
 **Live Application:**
-- Frontend: https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
+- Frontend: https://csv-manager-8uz3j6l8z-fernandos-projects-16ecc33b.vercel.app
 - Backend API: https://csv-manager-api.onrender.com
 
 **Video Walkthrough:** https://drive.google.com/file/d/1TkDafbwUmigRHbFx-5OnP7UWR7mONXrP/view?usp=sharing
