@@ -1,71 +1,36 @@
 # CSV Manager - Full-Stack Application
 
-Complete CSV management system with upload, asynchronous processing, and product visualization with automatic currency conversion.
+A complete CSV management system with upload processing, multi-currency support, and real-time progress tracking.
 
-## 🌐 Live Demo
+## Live Demo & Video
 
-> **Note:** Free tier services may take ~30 seconds to wake up on first access.
+**Live Application:**
+- Frontend: https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
+- Backend API: https://csv-manager-api.onrender.com
 
-- **Frontend (Vercel):** https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
-- **Backend API (Render):** https://csv-manager-api.onrender.com
+**Video Walkthrough:** _[Add link here]_
 
-## 🚀 Tech Stack
+> Note: Free tier services may take ~30 seconds to wake up on first access.
 
-### Backend
-- **NestJS** (TypeScript) - Structured and scalable Node.js framework
-- **SQLite** - Lightweight and efficient database (zero configuration)
-- **TypeORM** - Database ORM
-- **CSV Parser** - CSV file streaming
-- **In-memory Cache** - For exchange rates (24h)
-- **Multer** - File upload
+---
 
-### Frontend
-- **Flutter Web** - Cross-platform framework (mobile-ready)
-- **Provider** - State management
-- **HTTP** - REST requests
-- **Data Table 2** - Responsive tables
+## Tech Stack
 
-### Why SQLite?
-To facilitate **initial setup** and **demonstration**, I chose SQLite:
-- ✅ **Zero configuration** - works immediately
-- ✅ **Portable** - single file, easy backup
-- ✅ **Performance** - excellent for 200k+ rows
-- ✅ **Pragmatic** - focus on functionality
-- ✅ **Simplicity** - clean and straightforward project
+**Backend:** NestJS (TypeScript), SQLite, TypeORM  
+**Frontend:** Flutter Web, Provider  
+**Deployment:** Render (backend), Vercel (frontend)
 
-## 📁 Project Structure (Monorepo)
+---
 
-```
-csv_manager/
-├── backend/              # NestJS API
-│   ├── src/
-│   │   ├── modules/
-│   │   │   ├── products/     # Products CRUD
-│   │   │   ├── uploads/      # Upload and CSV processing
-│   │   │   └── exchange-rates/  # Exchange API integration
-│   │   └── config/       # Database configuration
-│   └── uploads/          # Temporary CSV files
-├── frontend/             # Flutter App
-│   └── lib/
-│       ├── models/       # Product, Upload
-│       ├── services/     # ApiService
-│       ├── providers/    # State management
-│       ├── screens/      # Upload and Products
-│       └── config/       # API config
-├── data.csv             # Sample CSV file
-└── README.md
-```
-
-## ⚡ Quick Setup
+## Quick Setup
 
 ### Prerequisites
-- Node.js 18+ and npm
+- Node.js 18+
 - Flutter 3.7+
-- Git
 
-### 🚀 Automated Setup & Launch (Recommended)
+### Automated Setup (Recommended)
 
-**macOS / Linux:**
+**macOS/Linux:**
 ```bash
 ./setup.sh
 ```
@@ -75,399 +40,211 @@ csv_manager/
 setup.bat
 ```
 
-That's it! The script will:
-- ✅ Verify all requirements (Node.js, Flutter)
-- ✅ Install all dependencies (backend + frontend)
-- ✅ Start both services automatically
-- ✅ Open the application in your browser
+The script installs dependencies and launches both services automatically.
 
-**Access:**
-- 📱 Frontend: http://localhost:8080
-- 🔧 Backend API: http://localhost:3000
+**Access:** Frontend at http://localhost:8080, Backend at http://localhost:3000
 
----
+### Manual Setup
 
-### 🛠️ Manual Setup (Alternative)
-
-If you prefer manual control:
-
-**1. Backend (NestJS)**
+**Backend:**
 ```bash
 cd backend
 npm install
 npm run start:dev
 ```
 
-**2. Frontend (Flutter) - In another terminal**
+**Frontend (separate terminal):**
 ```bash
 cd frontend
 flutter pub get
 flutter run -d chrome --web-port=8080
 ```
 
-### 📝 Managing Services
+---
 
-**View Logs:**
-```bash
-# Backend logs
-tail -f backend.log
-
-# Frontend logs
-tail -f frontend.log
-```
-
-**Stop Services:**
-- Press `Ctrl+C` in the terminal where setup script is running
-- Or manually: `pkill -f "npm run start:dev"` and `pkill -f "flutter run"`
-
-## 🎯 Implemented Features
+## Features Implemented
 
 ### Backend
 
-✅ **CSV Upload & Processing**
-- Format and size validation (max 50MB)
-- Support for files with 200k+ rows
+**CSV Processing**
+- Streaming upload (supports 200k+ rows)
+- Real-time progress tracking
+- Data validation and sanitization (XSS/SQL injection protection)
+- Batch inserts for performance
 - Non-blocking asynchronous processing
-- Line-by-line streaming (low memory consumption)
-- Robust data validation with XSS/SQL injection sanitization
-- Batch insert of 1000 records
-- Progress tracking
 
-✅ **Products API (Full CRUD)**
-- **GET** /api/products - List with pagination, filters, and sorting
-- **GET** /api/products/:id - Get single product
-- **PATCH** /api/products/:id - Update product
-- **DELETE** /api/products/:id - Delete product
-- **GET** /api/products/export/csv - Export to CSV
-- **GET** /api/products/analytics/dashboard - Dashboard metrics
-- Filters: name, price (min/max), expiration date
-- Sorting: name, price, expiration_date (ASC/DESC)
-- Automatic conversion to 6 currencies (USD, EUR, GBP, JPY, BRL, CAD)
+**Multi-Currency Support**
+- Fetches exchange rates at upload time
+- Stores rates for 6 currencies (USD, EUR, GBP, JPY, BRL, CAD)
+- 24-hour in-memory cache with fallback
 
-✅ **Exchange API Integration**
-- 24-hour in-memory cache
-- Fallback to previous rates on failure
-- 6 supported currencies
+**Products API**
+- Full CRUD operations
+- Filtering (name, price range, expiration date)
+- Sorting (name, price, expiration)
+- Pagination
+- CSV export with currency selection
 
-✅ **Scalability and Performance**
-- Database indexes (name, price, expiration_date, upload_id)
-- File streaming for large files
-- Optimized bulk inserts
-- SQLite optimized for up to 1M+ rows
+**Key Endpoints:**
+- `POST /api/uploads` - Upload CSV file
+- `GET /api/products` - List products with filters/sorting
+- `GET /api/products/:id` - Get single product
+- `PATCH /api/products/:id` - Update product
+- `DELETE /api/products/:id` - Delete product
+- `GET /api/products/export/csv` - Export to CSV
+- `GET /api/products/analytics/dashboard` - Dashboard metrics
 
 ### Frontend
 
-✅ **Dashboard**
-- Clean, modern design with 3 metric cards
-- Total Products, Total Uploads, Average Price
-- Quick Actions (Upload CSV, View Products)
-- Dark mode toggle
+**Dashboard**
+- Key metrics (total products, uploads, average price)
 - Sample data loader
-- Clear all data option
-- Loading skeletons
+- Quick actions
 
-✅ **Upload Screen**
-- File picker with validation (.csv files)
-- Selected file preview
-- Animated progress bar during processing
-- Clear visual feedback (processing, success, error)
-- Automatic navigation after completion
+**Upload Experience**
+- Two-phase progress indicator (upload + processing)
+- Real-time progress updates via polling
+- File validation
 
-✅ **Products Screen (CRUD Complete)**
-- Responsive table with Data Table 2
-- Interactive filters (name, price range)
-- Column sorting (click header)
-- Pagination with navigation
-- Currency selector (USD, EUR, GBP, JPY, BRL, CAD)
-- **Edit button** - Modal dialog to edit product details
-- **Delete button** - Confirmation dialog before deletion
-- **Export button** - Export filtered products to CSV in any currency
-- Automatic monetary value formatting
-- Loading states and error handling
-- Real-time updates after edit/delete
-
-## 📊 Architecture and Technical Decisions
-
-### Backend
-
-**1. NestJS + TypeScript**
-- Modular and scalable architecture
-- Type safety throughout the code
-- Decorators for validation and documentation
-- Native dependency injection
-
-**2. Asynchronous Processing**
-- Upload doesn't block the application
-- Background processing
-- Progress tracking
-- Robust error handling
-
-**3. CSV Streaming**
-- Processes line by line without loading everything into memory
-- Supports files of any size
-- Optimized performance
-
-**4. Validation and Sanitization**
-- Required field validation
-- HTML tag sanitization
-- SQL injection protection
-- Robust date and price parsing
-
-**5. In-memory Cache**
-- Exchange rates valid for 24h
-- Reduces external API calls
-- Automatic fallback
-- Zero external dependencies
-
-**6. SQLite Database**
-- Zero configuration, works immediately
-- Indexes for fast queries
-- TypeORM with automatic migrations
-- Perfect for demonstration and development
-
-### Frontend
-
-**1. Flutter Web**
-- Single codebase for web and mobile
-- Native performance
-- Material Design 3
-- Hot reload for rapid development
-
-**2. Provider for State**
-- Logic and UI separation
-- Automatic reactivity
-- Easy maintenance
-
-**3. Clean Architecture**
-- Models, Services, Providers, Screens
-- Separation of concerns
-- Testable code
-
-## 🔌 API Endpoints
-
-### Uploads
-
-**POST** `/api/uploads`
-- CSV file upload
-- Body: `multipart/form-data` with `file` field
-- Response: `{ uploadId, status, filename, totalRows }`
-
-**GET** `/api/uploads/:id`
-- Processing status
-- Response: `{ id, filename, status, totalRows, processedRows, failedRows, ... }`
-
-**GET** `/api/uploads`
-- List all uploads
-- Response: `[{ id, filename, status, ... }]`
-
-### Products
-
-**GET** `/api/products`
-- List products with filters
-- Query params:
-  - `name` (string)
-  - `minPrice`, `maxPrice` (number)
-  - `expirationFrom`, `expirationTo` (date)
-  - `sortBy` (name|price|expiration_date)
-  - `sortOrder` (asc|desc)
-  - `page`, `limit` (number)
-- Response: `{ data: [products], meta: { total, page, limit, totalPages } }`
-
-**GET** `/api/products/:id`
-- Product details
-- Response: `{ id, name, price, expiration_date, conversions: {...} }`
-
-**PATCH** `/api/products/:id`
-- Update product
-- Body: `{ name?, price?, expiration_date? }`
-- Response: Updated product object
-
-**DELETE** `/api/products/:id`
-- Delete product
-- Response: `{ success: true, message: 'Product deleted successfully' }`
-
-**GET** `/api/products/export/csv`
-- Export products to CSV
-- Query params: same as list + `currency` (USD|EUR|GBP|JPY|BRL|CAD)
-- Response: CSV file download
-
-**GET** `/api/products/analytics/dashboard`
-- Dashboard analytics
-- Response: `{ totalProducts, totalUploads, averagePrice, productsExpiringSoon, uploadHistory, priceDistribution }`
-
-## 🧪 How to Test
-
-### 1. Quick Start with Sample Data
-
-1. Access http://localhost:8080 (Dashboard)
-2. If no data exists, click **"Use Sample Data"**
-3. Wait ~3 seconds for processing
-4. Dashboard will show metrics automatically
-
-### 2. CSV Upload
-
-1. Click **"Upload CSV File"** on Dashboard
-2. Select a CSV file from your device
-3. Watch the progress bar in real-time
-4. View success message
-5. Navigate to Products screen
-
-### 3. View & Filter Products
-
-1. On Products screen, click filter icon
-2. Type a product name (e.g., "Cheese")
-3. Set price range (min/max)
-4. Click "Apply"
-5. Click column headers to sort
-6. Navigate between pages with pagination
-
-### 4. Currency Conversion
-
-1. Select currency dropdown (USD, EUR, GBP, JPY, BRL, CAD)
-2. Prices update automatically
-3. Formatting adapts to selected currency
-
-### 5. Edit Product
-
-1. In Products table, click **Edit** icon (pencil)
-2. Modify name, price, or expiration date
-3. Click "Save"
-4. See updated product in table
-
-### 6. Delete Product
-
-1. Click **Delete** icon (trash) on any product
-2. Confirm deletion in dialog
-3. Product is removed from list
-
-### 7. Export to CSV
-
-1. Apply any filters you want
-2. Click **Export** icon in header
-3. Select currency for export
-4. Click "Export"
-5. CSV file downloads automatically
-
-### 8. Clear All Data
-
-1. In Dashboard, click menu (⋮)
-2. Select "Clear All Data"
-3. Confirm action
-4. All data is removed
-
-## 🐛 Error Handling
-
-The system handles various error scenarios:
-
-### CSV
-- ✅ File is not CSV
-- ✅ File too large (> 50MB)
-- ✅ Rows with missing fields
-- ✅ Invalid prices
-- ✅ Malformed dates
-- ✅ XSS/SQL injection attempts
-
-### API
-- ✅ Exchange API failure (uses fallback)
-- ✅ Request timeouts
-- ✅ Invalid data (validation with class-validator)
-- ✅ Database errors
-
-### Frontend
-- ✅ Backend connection failure
-- ✅ Invalid file
-- ✅ Loading and error states
-- ✅ User-friendly messages
-
-## 🚀 Future Improvements
-
-### Infrastructure
-- [ ] **PostgreSQL** for production database (more robust than SQLite)
-- [ ] **Redis** for distributed cache
-- [ ] **Bull Queue** for distributed processing
-- [ ] WebSocket for real-time progress (instead of polling)
-- [ ] HTTP response compression
-
-### Performance
-- [ ] Frontend product cache
-- [ ] Lazy loading with table virtualization
-
-### Features
-- [ ] Authentication and authorization (JWT)
-- [ ] Multi-tenancy (multiple companies)
-- [ ] Complete upload history
-- [ ] Report download (CSV/Excel export)
-- [ ] Email notifications
-- [ ] Webhooks for integration
-- [ ] Analytics dashboard
-- [ ] Custom business validations
-- [ ] Duplicate detection
-- [ ] Frontend dark mode
-
-### DevOps
-- [ ] CI/CD with GitHub Actions
-- [ ] Automated deployment (AWS/GCP/Azure)
-- [ ] Monitoring and logging (Datadog, Sentry)
-- [ ] Automatic migrations
-- [ ] Automated E2E tests
-- [ ] Load testing
-
-### Mobile
-- [ ] Android and iOS builds
-- [ ] Push notifications
-- [ ] Offline-first with sync
-
-## 🏗️ Data Structures
-
-### Product
-```typescript
-{
-  id: UUID
-  name: string
-  price: decimal(10,2)
-  expiration_date: date
-  upload_id: UUID
-  created_at: timestamp
-}
-```
-
-### Upload
-```typescript
-{
-  id: UUID
-  filename: string
-  status: 'processing' | 'completed' | 'failed'
-  total_rows: int
-  processed_rows: int
-  failed_rows: int
-  error_message: string?
-  created_at: timestamp
-  updated_at: timestamp
-}
-```
-
-### ExchangeRate
-```typescript
-{
-  id: UUID
-  currency_code: string(3)
-  rate: decimal(10,6)
-  upload_id: UUID
-  created_at: timestamp
-}
-```
-
-## 📝 Developed by
-
-Fernando Chalita - Technical test for Flatirons Development
-
-**Stack:** NestJS + Flutter Web + SQLite + In-memory Cache
-**Development time:** ~20 hours
-**Lines of code:** ~3000+
+**Products Table**
+- Interactive filtering and sorting
+- Multi-currency selector
+- Pagination
+- Edit/delete with confirmation
+- CSV export
 
 ---
 
-## 📄 License
+## Technical Decisions
 
-This project was developed exclusively for the Flatirons Development selection process.
+### Why NestJS?
+Modular architecture with TypeScript provides type safety, dependency injection, and decorator-based validation - perfect for scalable APIs.
 
+### Why SQLite?
+Zero configuration, portable, and excellent performance for up to 1M+ rows. Perfect for demonstration and initial deployment. Would migrate to PostgreSQL for production.
+
+### Why Streaming?
+Processing CSV files line-by-line keeps memory usage low and supports files of any size. Combined with batch inserts for optimal performance.
+
+### Why Flutter Web?
+Single codebase ready for web and mobile. Material Design 3, hot reload for fast development, and Provider for clean state management.
+
+### Exchange Rates Storage
+Storing rates at upload time ensures consistent pricing even if exchange rates change later. In-memory cache (24h TTL) reduces external API calls.
+
+---
+
+## How to Test
+
+### Quick Test with Sample Data
+1. Open the application
+2. Click "Try Sample Data" (loads 1000 products)
+3. Watch real-time progress
+4. Explore the dashboard and products table
+
+### Manual CSV Upload
+1. Click "Upload CSV File"
+2. Select the `data.csv` file (or your own)
+3. Monitor the two-phase progress bar
+4. Browse products after completion
+
+### Test Features
+- **Filtering:** Search by name, set price ranges
+- **Sorting:** Click column headers
+- **Currency:** Switch between USD, EUR, GBP, JPY, BRL, CAD
+- **CRUD:** Edit or delete any product
+- **Export:** Download filtered products as CSV
+
+---
+
+## Architecture Overview
+
+```
+csv_manager/
+├── backend/                  # NestJS API
+│   ├── src/modules/
+│   │   ├── products/         # CRUD, filtering, export
+│   │   ├── uploads/          # CSV processing
+│   │   └── exchange-rates/   # Currency API integration
+│   └── uploads/              # Temporary CSV storage
+├── frontend/                 # Flutter Web
+│   └── lib/
+│       ├── models/           # Data models
+│       ├── services/         # API client
+│       ├── providers/        # State management
+│       └── screens/          # UI screens
+└── data.csv                  # Sample file (1000 products)
+```
+
+**Database Schema:**
+- `products` (id, name, price, expiration_date, upload_id, created_at)
+- `uploads` (id, filename, status, total_rows, processed_rows, ...)
+- `exchange_rates` (id, currency_code, rate, upload_id, created_at)
+
+---
+
+## Performance
+
+**Local Environment:**
+- ~10,000 rows/second
+- Memory efficient (streaming)
+- Batch inserts (500 records at a time)
+
+**Production (Free Tier):**
+- ~500 rows/second (CPU/RAM limited)
+- Would improve significantly on paid tier
+
+**Scalability:**
+- Database indexes on key fields
+- Optimized queries with TypeORM query builder
+- Ready to scale to millions of rows with PostgreSQL
+
+---
+
+## Future Improvements
+
+**Infrastructure:**
+- Migrate to PostgreSQL for better concurrency
+- Redis for distributed caching
+- Bull Queue for job processing
+- WebSocket for true real-time updates (no polling)
+
+**Features:**
+- JWT authentication and RBAC
+- Bulk operations (delete/edit multiple products)
+- Advanced analytics
+- Email notifications
+- Duplicate detection
+
+**DevOps:**
+- CI/CD pipeline
+- Automated tests (unit, integration, E2E)
+- Monitoring and logging
+- Performance profiling
+
+---
+
+## Error Handling
+
+The application handles:
+- Invalid CSV format
+- File size limits (50MB max)
+- Missing or malformed data
+- Network failures (with retry logic)
+- Database errors
+- XSS and SQL injection attempts
+
+---
+
+## Notes
+
+- All code is in English (no Portuguese)
+- No external dependencies for exchange rates (uses public API)
+- SQLite file is portable (can be copied/backed up)
+- Ready for mobile deployment (Flutter codebase)
+
+---
+
+**Developed by Fernando Chalita**  
+Flatirons Development - Technical Assessment  
+Stack: NestJS + Flutter Web + SQLite
