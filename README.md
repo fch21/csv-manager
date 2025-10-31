@@ -6,8 +6,8 @@ Complete CSV management system with upload, asynchronous processing, and product
 
 > **Note:** Free tier services may take ~30 seconds to wake up on first access.
 
-- **Frontend (Vercel):** `https://your-project.vercel.app` _(update after deployment)_
-- **Backend (Render):** `https://your-api.onrender.com` _(update after deployment)_
+- **Frontend (Vercel):** https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
+- **Backend API (Render):** https://csv-manager-api.onrender.com
 
 ## 🚀 Tech Stack
 
