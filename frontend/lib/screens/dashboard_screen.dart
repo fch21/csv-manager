@@ -172,7 +172,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 16,
           crossAxisSpacing: 16,
-          childAspectRatio: isWide ? 2.5 : 3,
+          childAspectRatio: isWide ? 2.5 : 2,
           children: [
             MetricCard(
               title: 'Total Products',
@@ -212,11 +212,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               children: [
                 Icon(Icons.bar_chart, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                Text(
-                  'Price Distribution',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                Expanded(
+                  child: Text(
+                    'Price Distribution',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
                 ),
               ],
             ),
@@ -235,15 +237,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          item.range,
-                          style: Theme.of(context).textTheme.bodySmall,
+                        Expanded(
+                          child: Text(
+                            item.range,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         ),
-                        Text(
-                          '${item.count} (${item.percentage.toStringAsFixed(1)}%)',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                        Flexible(
+                          child: Text(
+                            '${item.count} (${item.percentage.toStringAsFixed(1)}%)',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
                         ),
                       ],
                     ),
@@ -297,30 +303,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 40),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${analytics.productsExpiringSoon} products',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange,
-                            ),
+                Text(
+                  '${analytics.productsExpiringSoon} products',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Expiring in the next 30 days',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Colors.grey[600],
-                            ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Expiring in the next 30 days',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Colors.grey[600],
                       ),
-                    ],
-                  ),
                 ),
               ],
             ),

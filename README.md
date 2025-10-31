@@ -8,7 +8,7 @@ A complete CSV management system with upload processing, multi-currency support,
 - Frontend: https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
 - Backend API: https://csv-manager-api.onrender.com
 
-**Video Walkthrough:** _[Add link here]_
+**Video Walkthrough:** https://drive.google.com/file/d/1TkDafbwUmigRHbFx-5OnP7UWR7mONXrP/view?usp=sharing
 
 > Note: Free tier services may take ~30 seconds to wake up on first access.
 
@@ -238,7 +238,6 @@ The application handles:
 
 ## Notes
 
-- All code is in English (no Portuguese)
 - No external dependencies for exchange rates (uses public API)
 - SQLite file is portable (can be copied/backed up)
 - Ready for mobile deployment (Flutter codebase)
@@ -247,4 +246,4 @@ The application handles:
 
 **Developed by Fernando Chalita**  
 Flatirons Development - Technical Assessment  
-Stack: NestJS + Flutter Web + SQLite
+Stack: NestJS + Flutter + SQLite
