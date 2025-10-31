@@ -1,0 +1,8 @@
+backend/
+node_modules/
+.git/
+*.md
+data.csv
+setup.sh
+setup.bat
+

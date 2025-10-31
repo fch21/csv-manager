@@ -2,6 +2,13 @@
 
 Complete CSV management system with upload, asynchronous processing, and product visualization with automatic currency conversion.
 
+## 🌐 Live Demo
+
+> **Note:** Free tier services may take ~30 seconds to wake up on first access.
+
+- **Frontend (Vercel):** `https://your-project.vercel.app` _(update after deployment)_
+- **Backend (Render):** `https://your-api.onrender.com` _(update after deployment)_
+
 ## 🚀 Tech Stack
 
 ### Backend
