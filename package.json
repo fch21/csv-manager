@@ -1,0 +1,29 @@
+{
+  "name": "csv-manager",
+  "version": "1.0.0",
+  "description": "CSV Manager - Full-Stack Application with NestJS and Flutter",
+  "scripts": {
+    "setup": "bash setup.sh",
+    "setup:windows": "setup.bat",
+    "backend": "cd backend && npm run start:dev",
+    "frontend": "cd frontend && flutter run -d chrome --web-port=8080",
+    "backend:build": "cd backend && npm run build",
+    "backend:prod": "cd backend && npm run start:prod",
+    "test:backend": "cd backend && npm test",
+    "test:e2e": "cd backend && npm run test:e2e"
+  },
+  "keywords": [
+    "csv",
+    "nestjs",
+    "flutter",
+    "typescript",
+    "full-stack"
+  ],
+  "author": "Fernando Chalita",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fch21/csv-manager.git"
+  }
+}
+

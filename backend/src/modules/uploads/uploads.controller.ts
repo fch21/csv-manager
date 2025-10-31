@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Param,
+  Delete,
   UseInterceptors,
   UploadedFile,
   BadRequestException,
@@ -11,6 +12,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadsService } from './uploads.service';
 import { CsvProcessor } from './processors/csv.processor';
 import * as fs from 'fs';
+import * as path from 'path';
 
 @Controller('api/uploads')
 export class UploadsController {
@@ -106,6 +108,68 @@ export class UploadsController {
       failedRows: upload.failed_rows,
       createdAt: upload.created_at,
     }));
+  }
+
+  @Post('sample')
+  async uploadSampleFile() {
+    // Path to sample CSV in project root
+    const sampleFilePath = path.join(__dirname, '..', '..', '..', '..', 'data.csv');
+    
+    console.log('📤 Loading sample file:', sampleFilePath);
+
+    // Check if sample file exists
+    if (!fs.existsSync(sampleFilePath)) {
+      throw new BadRequestException('Sample file not found');
+    }
+
+    // Count CSV rows
+    const totalRows = await this.countCsvRows(sampleFilePath);
+    console.log('📊 Total rows in sample:', totalRows);
+
+    // Create upload record
+    const upload = await this.uploadsService.create({
+      filename: 'data.csv (sample)',
+      status: 'processing',
+      total_rows: totalRows,
+    });
+    console.log('✅ Upload record created:', upload.id);
+
+    // Process CSV asynchronously
+    console.log('🚀 Starting sample CSV processing...');
+    this.csvProcessor.processCsv({
+      data: {
+        uploadId: upload.id,
+        filePath: sampleFilePath,
+        totalRows: totalRows,
+      },
+    } as any).catch((error) => {
+      console.error('❌ Sample CSV processing error:', error);
+    });
+
+    return {
+      uploadId: upload.id,
+      status: 'processing',
+      filename: 'data.csv (sample)',
+      totalRows: totalRows,
+    };
+  }
+
+  @Delete('clear-all')
+  async clearAllData() {
+    console.log('🗑️ Clearing all data...');
+    
+    try {
+      await this.uploadsService.clearAll();
+      console.log('✅ All data cleared successfully');
+      
+      return {
+        success: true,
+        message: 'All data cleared successfully',
+      };
+    } catch (error) {
+      console.error('❌ Error clearing data:', error);
+      throw new BadRequestException('Failed to clear data');
+    }
   }
 
   private async countCsvRows(filePath: string): Promise<number> {

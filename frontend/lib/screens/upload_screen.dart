@@ -1,9 +1,9 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../providers/upload_provider.dart';
+import '../providers/theme_provider.dart';
 import 'products_screen.dart';
 
 class UploadScreen extends StatefulWidget {
@@ -51,7 +51,23 @@ class _UploadScreenState extends State<UploadScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Upload CSV'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        actions: [
+          Consumer<ThemeProvider>(
+            builder: (context, themeProvider, child) {
+              return IconButton(
+                icon: Icon(
+                  themeProvider.isDarkMode
+                      ? Icons.light_mode
+                      : Icons.dark_mode,
+                ),
+                tooltip: themeProvider.isDarkMode
+                    ? 'Switch to Light Mode'
+                    : 'Switch to Dark Mode',
+                onPressed: () => themeProvider.toggleTheme(),
+              );
+            },
+          ),
+        ],
       ),
       body: Consumer<UploadProvider>(
         builder: (context, uploadProvider, child) {

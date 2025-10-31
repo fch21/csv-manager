@@ -52,60 +52,87 @@ csv_manager/
 ## ⚡ Quick Setup
 
 ### Prerequisites
-- Node.js 20+ and npm
+- Node.js 18+ and npm
 - Flutter 3.7+
 - Git
 
-### 1. Backend (NestJS)
+### 🚀 Automated Setup & Launch (Recommended)
 
+**macOS / Linux:**
+```bash
+./setup.sh
+```
+
+**Windows:**
+```bash
+setup.bat
+```
+
+That's it! The script will:
+- ✅ Verify all requirements (Node.js, Flutter)
+- ✅ Install all dependencies (backend + frontend)
+- ✅ Start both services automatically
+- ✅ Open the application in your browser
+
+**Access:**
+- 📱 Frontend: http://localhost:8080
+- 🔧 Backend API: http://localhost:3000
+
+---
+
+### 🛠️ Manual Setup (Alternative)
+
+If you prefer manual control:
+
+**1. Backend (NestJS)**
 ```bash
 cd backend
-
-# Install dependencies
 npm install
-
-# Start development server
 npm run start:dev
-
-# Backend will be available at http://localhost:3000
-# SQLite database will be created automatically (database.sqlite)
 ```
 
-### 2. Frontend (Flutter)
-
+**2. Frontend (Flutter) - In another terminal**
 ```bash
 cd frontend
-
-# Install dependencies
 flutter pub get
-
-# Run in browser (Chrome)
-flutter run -d chrome
-
-# Or run in Edge
-flutter run -d edge
-
-# Frontend will be available at http://localhost:8080
+flutter run -d chrome --web-port=8080
 ```
+
+### 📝 Managing Services
+
+**View Logs:**
+```bash
+# Backend logs
+tail -f backend.log
+
+# Frontend logs
+tail -f frontend.log
+```
+
+**Stop Services:**
+- Press `Ctrl+C` in the terminal where setup script is running
+- Or manually: `pkill -f "npm run start:dev"` and `pkill -f "flutter run"`
 
 ## 🎯 Implemented Features
 
 ### Backend
 
-✅ **CSV Upload**
+✅ **CSV Upload & Processing**
 - Format and size validation (max 50MB)
 - Support for files with 200k+ rows
 - Non-blocking asynchronous processing
-
-✅ **Smart Processing**
 - Line-by-line streaming (low memory consumption)
-- Robust data validation
-- XSS and SQL Injection sanitization
+- Robust data validation with XSS/SQL injection sanitization
 - Batch insert of 1000 records
 - Progress tracking
 
-✅ **Products API**
-- Listing with pagination (50 products per page)
+✅ **Products API (Full CRUD)**
+- **GET** /api/products - List with pagination, filters, and sorting
+- **GET** /api/products/:id - Get single product
+- **PATCH** /api/products/:id - Update product
+- **DELETE** /api/products/:id - Delete product
+- **GET** /api/products/export/csv - Export to CSV
+- **GET** /api/products/analytics/dashboard - Dashboard metrics
 - Filters: name, price (min/max), expiration date
 - Sorting: name, price, expiration_date (ASC/DESC)
 - Automatic conversion to 6 currencies (USD, EUR, GBP, JPY, BRL, CAD)
@@ -117,27 +144,40 @@ flutter run -d edge
 
 ✅ **Scalability and Performance**
 - Database indexes (name, price, expiration_date, upload_id)
-- File streaming
+- File streaming for large files
 - Optimized bulk inserts
 - SQLite optimized for up to 1M+ rows
 
 ### Frontend
 
+✅ **Dashboard**
+- Clean, modern design with 3 metric cards
+- Total Products, Total Uploads, Average Price
+- Quick Actions (Upload CSV, View Products)
+- Dark mode toggle
+- Sample data loader
+- Clear all data option
+- Loading skeletons
+
 ✅ **Upload Screen**
-- File picker with extension validation (.csv)
+- File picker with validation (.csv files)
 - Selected file preview
 - Animated progress bar during processing
 - Clear visual feedback (processing, success, error)
-- Automatic redirection after completion
+- Automatic navigation after completion
 
-✅ **Products Screen**
+✅ **Products Screen (CRUD Complete)**
 - Responsive table with Data Table 2
 - Interactive filters (name, price range)
 - Column sorting (click header)
 - Pagination with navigation
 - Currency selector (USD, EUR, GBP, JPY, BRL, CAD)
+- **Edit button** - Modal dialog to edit product details
+- **Delete button** - Confirmation dialog before deletion
+- **Export button** - Export filtered products to CSV in any currency
 - Automatic monetary value formatting
 - Loading states and error handling
+- Real-time updates after edit/delete
 
 ## 📊 Architecture and Technical Decisions
 
@@ -230,31 +270,83 @@ flutter run -d edge
 - Product details
 - Response: `{ id, name, price, expiration_date, conversions: {...} }`
 
+**PATCH** `/api/products/:id`
+- Update product
+- Body: `{ name?, price?, expiration_date? }`
+- Response: Updated product object
+
+**DELETE** `/api/products/:id`
+- Delete product
+- Response: `{ success: true, message: 'Product deleted successfully' }`
+
+**GET** `/api/products/export/csv`
+- Export products to CSV
+- Query params: same as list + `currency` (USD|EUR|GBP|JPY|BRL|CAD)
+- Response: CSV file download
+
+**GET** `/api/products/analytics/dashboard`
+- Dashboard analytics
+- Response: `{ totalProducts, totalUploads, averagePrice, productsExpiringSoon, uploadHistory, priceDistribution }`
+
 ## 🧪 How to Test
 
-### 1. CSV Upload
+### 1. Quick Start with Sample Data
 
-1. Access http://localhost:8080
-2. Click "Select File"
-3. Choose the `data.csv` file from the project root
-4. Click "Upload"
-5. Watch the progress in real-time
-6. You will be automatically redirected to the products list
+1. Access http://localhost:8080 (Dashboard)
+2. If no data exists, click **"Use Sample Data"**
+3. Wait ~3 seconds for processing
+4. Dashboard will show metrics automatically
 
-### 2. Filters and Sorting
+### 2. CSV Upload
 
-1. On the products screen, click the filter icon
+1. Click **"Upload CSV File"** on Dashboard
+2. Select a CSV file from your device
+3. Watch the progress bar in real-time
+4. View success message
+5. Navigate to Products screen
+
+### 3. View & Filter Products
+
+1. On Products screen, click filter icon
 2. Type a product name (e.g., "Cheese")
-3. Set price range (e.g., min=50, max=150)
+3. Set price range (min/max)
 4. Click "Apply"
-5. Click table headers to sort
-6. Navigate between pages
+5. Click column headers to sort
+6. Navigate between pages with pagination
 
-### 3. Currency Conversion
+### 4. Currency Conversion
 
-1. In the upper right corner, select a currency (EUR, GBP, etc.)
-2. Prices will be updated automatically
-3. Formatting adapts to the selected currency
+1. Select currency dropdown (USD, EUR, GBP, JPY, BRL, CAD)
+2. Prices update automatically
+3. Formatting adapts to selected currency
+
+### 5. Edit Product
+
+1. In Products table, click **Edit** icon (pencil)
+2. Modify name, price, or expiration date
+3. Click "Save"
+4. See updated product in table
+
+### 6. Delete Product
+
+1. Click **Delete** icon (trash) on any product
+2. Confirm deletion in dialog
+3. Product is removed from list
+
+### 7. Export to CSV
+
+1. Apply any filters you want
+2. Click **Export** icon in header
+3. Select currency for export
+4. Click "Export"
+5. CSV file downloads automatically
+
+### 8. Clear All Data
+
+1. In Dashboard, click menu (⋮)
+2. Select "Clear All Data"
+3. Confirm action
+4. All data is removed
 
 ## 🐛 Error Handling
 
