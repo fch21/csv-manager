@@ -1,0 +1,128 @@
+import {
+  Controller,
+  Post,
+  Get,
+  Param,
+  UseInterceptors,
+  UploadedFile,
+  BadRequestException,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadsService } from './uploads.service';
+import { CsvProcessor } from './processors/csv.processor';
+import * as fs from 'fs';
+
+@Controller('api/uploads')
+export class UploadsController {
+  constructor(
+    private readonly uploadsService: UploadsService,
+    private readonly csvProcessor: CsvProcessor,
+  ) {}
+
+  @Post()
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadFile(@UploadedFile() file: Express.Multer.File) {
+    console.log('📤 Upload received:', file.originalname, 'Size:', file.size);
+    
+    // Validate file
+    if (!file || !file.originalname.endsWith('.csv')) {
+      throw new BadRequestException('Invalid file format. Only CSV files are allowed.');
+    }
+
+    // Validate size (max 50MB)
+    if (file.size > 50 * 1024 * 1024) {
+      throw new BadRequestException('File too large. Maximum size is 50MB.');
+    }
+
+    // Check if file was saved
+    if (!file.path) {
+      throw new BadRequestException('File was not saved properly');
+    }
+
+    console.log('💾 File saved at:', file.path);
+
+    // Count CSV rows
+    const totalRows = await this.countCsvRows(file.path);
+    console.log('📊 Total rows:', totalRows);
+
+    // Create upload record
+    const upload = await this.uploadsService.create({
+      filename: file.originalname,
+      status: 'processing',
+      total_rows: totalRows,
+    });
+    console.log('✅ Upload record created:', upload.id);
+
+    // Process CSV asynchronously (without queue)
+    console.log('🚀 Starting CSV processing...');
+    this.csvProcessor.processCsv({
+      data: {
+        uploadId: upload.id,
+        filePath: file.path,
+        totalRows: totalRows,
+      },
+    } as any).catch((error) => {
+      console.error('❌ CSV processing error:', error);
+    });
+
+    return {
+      uploadId: upload.id,
+      status: 'processing',
+      filename: file.originalname,
+      totalRows: totalRows,
+    };
+  }
+
+  @Get(':id')
+  async getUploadStatus(@Param('id') id: string) {
+    const upload = await this.uploadsService.findOne(id);
+    
+    if (!upload) {
+      throw new BadRequestException('Upload not found');
+    }
+
+    return {
+      id: upload.id,
+      filename: upload.filename,
+      status: upload.status,
+      totalRows: upload.total_rows,
+      processedRows: upload.processed_rows,
+      failedRows: upload.failed_rows,
+      errorMessage: upload.error_message,
+      createdAt: upload.created_at,
+      updatedAt: upload.updated_at,
+    };
+  }
+
+  @Get()
+  async getAllUploads() {
+    const uploads = await this.uploadsService.findAll();
+    return uploads.map((upload) => ({
+      id: upload.id,
+      filename: upload.filename,
+      status: upload.status,
+      totalRows: upload.total_rows,
+      processedRows: upload.processed_rows,
+      failedRows: upload.failed_rows,
+      createdAt: upload.created_at,
+    }));
+  }
+
+  private async countCsvRows(filePath: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      let count = 0;
+      const stream = fs.createReadStream(filePath);
+
+      stream.on('data', (chunk) => {
+        count += chunk.toString().split('\n').length;
+      });
+
+      stream.on('end', () => {
+        resolve(Math.max(0, count - 1)); // Subtract header
+      });
+
+      stream.on('error', reject);
+    });
+  }
+}
+
