@@ -37,6 +37,7 @@ dependencies:
   
   # HTTP and API
   http: ^1.1.0
+  dio: ^5.4.0
   
   # State Management
   provider: ^6.1.1
@@ -85,7 +86,8 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
-  # assets:
+  assets:
+    - assets/images/favicon.png
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
 

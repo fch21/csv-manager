@@ -1,12 +1,12 @@
 {
-    "name": "frontend",
-    "short_name": "frontend",
+    "name": "CSV Manager",
+    "short_name": "CSV Manager",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0b1327",
+    "theme_color": "#0b1327",
+    "description": "Upload, process, and manage CSV files with ease. Multi-currency support and powerful filtering.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

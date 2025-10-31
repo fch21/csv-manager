@@ -1,7 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import 'package:data_table_2/data_table_2.dart';
 import '../providers/products_provider.dart';
 import '../providers/theme_provider.dart';
 import '../services/api_service.dart';
@@ -22,12 +22,23 @@ class _ProductsScreenState extends State<ProductsScreen> {
   final TextEditingController _maxPriceController = TextEditingController();
   final ApiService _apiService = ApiService();
   
+  DateTime? _expirationFromDate;
+  DateTime? _expirationToDate;
+  
   bool _showFilters = false;
   bool _isExporting = false;
+  
+  Timer? _debounceTimer;
 
   @override
   void initState() {
     super.initState();
+    
+    // Add listeners for auto-update with debounce
+    _nameController.addListener(_onTextFieldChanged);
+    _minPriceController.addListener(_onTextFieldChanged);
+    _maxPriceController.addListener(_onTextFieldChanged);
+    
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<ProductsProvider>(context, listen: false).loadProducts();
     });
@@ -35,11 +46,25 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
+    _nameController.removeListener(_onTextFieldChanged);
+    _minPriceController.removeListener(_onTextFieldChanged);
+    _maxPriceController.removeListener(_onTextFieldChanged);
     _nameController.dispose();
     _minPriceController.dispose();
     _maxPriceController.dispose();
     _apiService.dispose();
     super.dispose();
+  }
+  
+  void _onTextFieldChanged() {
+    // Cancel previous timer
+    _debounceTimer?.cancel();
+    
+    // Start new timer (2 seconds)
+    _debounceTimer = Timer(const Duration(seconds: 1), () {
+      _applyFilters();
+    });
   }
 
   void _applyFilters() {
@@ -52,13 +77,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
       maxPrice: _maxPriceController.text.isEmpty
           ? null
           : double.tryParse(_maxPriceController.text),
+      expirationFrom: _expirationFromDate,
+      expirationTo: _expirationToDate,
     );
   }
 
   void _clearFilters() {
+    _debounceTimer?.cancel(); // Cancel any pending updates
     _nameController.clear();
     _minPriceController.clear();
     _maxPriceController.clear();
+    setState(() {
+      _expirationFromDate = null;
+      _expirationToDate = null;
+    });
     Provider.of<ProductsProvider>(context, listen: false).clearFilters();
   }
 
@@ -83,6 +115,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
               );
             },
           ),
+          SizedBox(width: 8),
           Consumer<ProductsProvider>(
             builder: (context, provider, child) {
               return Padding(
@@ -142,9 +175,26 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Filters',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    Row(
+                      children: [
+                        Text(
+                          'Filters',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        const SizedBox(width: 12),
+                        Consumer<ProductsProvider>(
+                          builder: (context, provider, child) {
+                            if (provider.isLoading) {
+                              return const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              );
+                            }
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 16),
                     TextField(
@@ -183,25 +233,125 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _applyFilters,
-                            icon: const Icon(Icons.check),
-                            label: const Text('Apply'),
+                          child: InkWell(
+                            onTap: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: _expirationFromDate ?? DateTime.now(),
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (date != null) {
+                                setState(() {
+                                  _expirationFromDate = date;
+                                });
+                                // Apply filters immediately for dates
+                                _applyFilters();
+                              }
+                            },
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Expiration From',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.calendar_today),
+                                suffixIcon: _expirationFromDate != null
+                                    ? IconButton(
+                                        icon: const Icon(Icons.clear, size: 18),
+                                        onPressed: () {
+                                          setState(() {
+                                            _expirationFromDate = null;
+                                          });
+                                          // Apply filters immediately when clearing date
+                                          _applyFilters();
+                                        },
+                                      )
+                                    : null,
+                              ),
+                              child: Text(
+                                _expirationFromDate == null
+                                    ? 'Select date'
+                                    : DateFormat('MM/dd/yyyy').format(_expirationFromDate!),
+                                style: TextStyle(
+                                  color: _expirationFromDate == null
+                                      ? Colors.grey
+                                      : Theme.of(context).textTheme.bodyLarge?.color,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: _clearFilters,
-                            icon: const Icon(Icons.clear),
-                            label: const Text('Clear'),
+                          child: InkWell(
+                            onTap: () async {
+                              final date = await showDatePicker(
+                                context: context,
+                                initialDate: _expirationToDate ?? DateTime.now(),
+                                firstDate: DateTime(2000),
+                                lastDate: DateTime(2100),
+                              );
+                              if (date != null) {
+                                setState(() {
+                                  _expirationToDate = date;
+                                });
+                                // Apply filters immediately for dates
+                                _applyFilters();
+                              }
+                            },
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: 'Expiration To',
+                                border: const OutlineInputBorder(),
+                                prefixIcon: const Icon(Icons.calendar_today),
+                                suffixIcon: _expirationToDate != null
+                                    ? IconButton(
+                                        icon: const Icon(Icons.clear, size: 18),
+                                        onPressed: () {
+                                          setState(() {
+                                            _expirationToDate = null;
+                                          });
+                                          // Apply filters immediately when clearing date
+                                          _applyFilters();
+                                        },
+                                      )
+                                    : null,
+                              ),
+                              child: Text(
+                                _expirationToDate == null
+                                    ? 'Select date'
+                                    : DateFormat('MM/dd/yyyy').format(_expirationToDate!),
+                                style: TextStyle(
+                                  color: _expirationToDate == null
+                                      ? Colors.grey
+                                      : Theme.of(context).textTheme.bodyLarge?.color,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Filters update automatically as you type',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.grey,
+                            fontStyle: FontStyle.italic,
+                          ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: _clearFilters,
+                      icon: const Icon(Icons.clear_all),
+                      label: const Text('Clear All Filters'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.all(16),
+                      ),
                     ),
                   ],
                 ),
@@ -256,8 +406,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         itemCount: provider.products.length,
                         itemBuilder: (context, index) {
                           final product = provider.products[index];
-                          final isExpiringSoon = product.expirationDate
-                              .isBefore(DateTime.now().add(const Duration(days: 30)));
+                          final now = DateTime.now();
+                          final isExpired = product.expirationDate.isBefore(now);
+                          final isExpiringSoon = !isExpired && 
+                              product.expirationDate.isBefore(now.add(const Duration(days: 30)));
                           
                           return Card(
                             elevation: 2,
@@ -317,17 +469,43 @@ class _ProductsScreenState extends State<ProductsScreen> {
                                               Icon(
                                                 Icons.calendar_today,
                                                 size: 16,
-                                                color: isExpiringSoon ? Colors.orange : Colors.grey[600],
+                                                color: isExpired 
+                                                    ? Colors.red.shade300 
+                                                    : (isExpiringSoon ? Colors.orange : Colors.grey[600]),
                                               ),
                                               const SizedBox(width: 4),
                                               Text(
                                                 DateFormat('dd/MM/yyyy').format(product.expirationDate),
                                                 style: TextStyle(
-                                                  color: isExpiringSoon ? Colors.orange : Colors.grey[600],
-                                                  fontWeight: isExpiringSoon ? FontWeight.w600 : FontWeight.normal,
+                                                  color: isExpired 
+                                                      ? Colors.red.shade300  
+                                                      : (isExpiringSoon ? Colors.orange : Colors.grey[600]),
+                                                  fontWeight: (isExpired || isExpiringSoon) 
+                                                      ? FontWeight.w600 
+                                                      : FontWeight.normal,
                                                 ),
                                               ),
-                                              if (isExpiringSoon) ...[
+                                              if (isExpired) ...[
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.red.withOpacity(0.1),
+                                                    borderRadius: BorderRadius.circular(4),
+                                                  ),
+                                                  child: Text(
+                                                    'Expired',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Colors.red.shade300,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ] else if (isExpiringSoon) ...[
                                                 const SizedBox(width: 8),
                                                 Container(
                                                   padding: const EdgeInsets.symmetric(
@@ -481,90 +659,55 @@ class _ProductsScreenState extends State<ProductsScreen> {
   Future<void> _showExportDialog() async {
     final provider = Provider.of<ProductsProvider>(context, listen: false);
     
-    final currency = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Export Products'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Select currency for export:'),
-            const SizedBox(height: 16),
-            DropdownButtonFormField<String>(
-              value: provider.selectedCurrency,
-              decoration: const InputDecoration(
-                labelText: 'Currency',
-                border: OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'USD', child: Text('USD')),
-                DropdownMenuItem(value: 'EUR', child: Text('EUR')),
-                DropdownMenuItem(value: 'GBP', child: Text('GBP')),
-                DropdownMenuItem(value: 'JPY', child: Text('JPY')),
-                DropdownMenuItem(value: 'BRL', child: Text('BRL')),
-                DropdownMenuItem(value: 'CAD', child: Text('CAD')),
-              ],
-              onChanged: (value) {},
-              onSaved: (value) {},
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+    setState(() {
+      _isExporting = true;
+    });
+
+    try {
+      // Build export URL with current filters (always export in USD)
+      final baseUrl = '${ApiConfig.baseUrl}/products/export/csv';
+      final queryParams = <String, String>{
+        'sortBy': provider.sortBy,
+        'sortOrder': provider.sortOrder,
+      };
+
+      // Add filters from local controllers
+      if (_nameController.text.isNotEmpty) {
+        queryParams['name'] = _nameController.text;
+      }
+      if (_minPriceController.text.isNotEmpty) {
+        queryParams['minPrice'] = _minPriceController.text;
+      }
+      if (_maxPriceController.text.isNotEmpty) {
+        queryParams['maxPrice'] = _maxPriceController.text;
+      }
+
+      // Open download in new tab (web)
+      final uri = Uri.parse(baseUrl).replace(queryParameters: queryParams);
+      html.window.open(uri.toString(), '_blank');
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Exporting products in USD... Check your downloads.'),
+            backgroundColor: Colors.green,
           ),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context, provider.selectedCurrency),
-            icon: const Icon(Icons.download),
-            label: const Text('Export'),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: Colors.red,
           ),
-        ],
-      ),
-    );
-
-    if (currency != null && mounted) {
-      setState(() {
-        _isExporting = true;
-      });
-
-      try {
-        // Build export URL with current filters
-        final baseUrl = '${ApiConfig.baseUrl}/products/export/csv';
-        final queryParams = <String, String>{
-          'currency': currency,
-          'sortBy': provider.sortBy,
-          'sortOrder': provider.sortOrder,
-        };
-
-        // Note: For web, we can open the download URL directly
-        final uri = Uri.parse(baseUrl).replace(queryParameters: queryParams);
-        html.window.open(uri.toString(), '_blank');
-        
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Export started! Check your downloads.'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Export failed: $e'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isExporting = false;
-          });
-        }
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isExporting = false;
+        });
       }
     }
   }

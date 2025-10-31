@@ -30,82 +30,104 @@ export class CsvProcessor {
   ) {}
 
   async processCsv(
-    job: { data: { uploadId: string; filePath: string; totalRows: number } },
+    job: { data: { uploadId: string; filePath: string; totalRows: number; isTemporary?: boolean } },
   ): Promise<any> {
-    const { uploadId, filePath, totalRows } = job.data;
-    console.log('🔄 CSV Processor started');
-    console.log('📋 Upload ID:', uploadId);
-    console.log('📁 File path:', filePath);
-    console.log('📊 Total rows:', totalRows);
+    const { uploadId, filePath, totalRows, isTemporary = true } = job.data;
+    const startTime = Date.now();
+    console.log(`🔄 CSV Processor started - ${totalRows} rows (${(fs.statSync(filePath).size / 1024 / 1024).toFixed(2)} MB)`);
     
-    const batchSize = 1000;
+    const batchSize = 500; // Reduced to avoid SQLite expression tree limit
     let batch: Partial<Product>[] = [];
     let processedRows = 0;
     let failedRows = 0;
+    let lastProgressUpdate = 0;
 
     try {
-      // Fetch exchange rates once
-      console.log('💱 Fetching exchange rates...');
+      // Update initial progress to show processing has started
+      await this.uploadRepository.update(uploadId, {
+        processed_rows: 0,
+        failed_rows: 0,
+      });
+
+      // Fetch and save exchange rates once
       const exchangeRates = await this.fetchExchangeRates();
-      console.log('✅ Exchange rates fetched:', Object.keys(exchangeRates));
-      
-      // Save exchange rates
-      console.log('💾 Saving exchange rates...');
       await this.saveExchangeRates(uploadId, exchangeRates);
-      console.log('✅ Exchange rates saved');
 
       return new Promise((resolve, reject) => {
         const stream = fs
           .createReadStream(filePath)
-          .pipe(csv({ separator: ';', headers: ['name', 'price', 'expiration'] }))
+          .pipe(csv({ 
+            separator: ';', // Original CSV uses semicolon
+            skipLines: 0,
+            mapHeaders: ({ header }) => {
+              // Map CSV headers to our expected format
+              const headerMap: { [key: string]: string } = {
+                'name': 'name',
+                'Name': 'name',
+                'price': 'price',
+                'Price': 'price',
+                'Price (USD)': 'price',
+                'price (usd)': 'price', // Exported format
+                'expiration': 'expiration',
+                'Expiration': 'expiration',
+                'Expiration Date': 'expiration',
+              };
+              
+              // Ignore other currency columns (we only use USD)
+              if (header.match(/price \((brl|eur|gbp|jpy|cad)\)/i)) {
+                return null; // Ignore this column
+              }
+              
+              return headerMap[header] || header.toLowerCase();
+            }
+          }))
           .on('data', async (row: CsvRow) => {
-            // Pausar stream durante processamento
-            stream.pause();
-
             try {
-              console.log('📝 Processing row:', row);
               const validatedProduct = this.validateAndParseRow(row, uploadId);
               if (validatedProduct) {
-                console.log('✅ Row validated:', validatedProduct.name);
                 batch.push(validatedProduct);
-              } else {
-                console.log('❌ Row validation failed:', row);
-                failedRows++;
-              }
 
-              // Insert in batches
+                // Process batch when it reaches the size limit
               if (batch.length >= batchSize) {
-                console.log('📦 Inserting batch:', batchSize);
-                await this.productRepository.insert(batch);
-                processedRows += batch.length;
-                batch = [];
+                  stream.pause();
+                  try {
+                    const currentBatch = batch.splice(0, batchSize);
+                    await this.productRepository.insert(currentBatch);
+                    processedRows += currentBatch.length;
 
-              // Update progress
+                    // Update progress periodically (every 300ms for real-time feedback)
+                    const now = Date.now();
+                    if (now - lastProgressUpdate > 300) {
               await this.uploadRepository.update(uploadId, {
                 processed_rows: processedRows,
                 failed_rows: failedRows,
               });
+                      lastProgressUpdate = now;
+                    }
+                  } catch (error) {
+                    console.error('❌ Batch insert error:', error);
             }
-
               stream.resume();
+                }
+              } else {
+                failedRows++;
+              }
             } catch (error) {
-              console.error('❌ Error processing row:', error);
-              console.error('Row data:', row);
               failedRows++;
-              stream.resume();
             }
           })
           .on('end', async () => {
             try {
-              // Insert remaining records
+              // Process remaining items in batch
               if (batch.length > 0) {
-                console.log('📦 Inserting final batch:', batch.length);
                 await this.productRepository.insert(batch);
                 processedRows += batch.length;
               }
 
-              console.log('✅ CSV processing completed');
-              console.log(`📊 Processed: ${processedRows}, Failed: ${failedRows}`);
+              const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+              const rowsPerSecond = (processedRows / parseFloat(duration)).toFixed(0);
+              console.log(`✅ CSV processing completed in ${duration}s (${rowsPerSecond} rows/s)`);
+              console.log(`📊 Total: ${processedRows} processed, ${failedRows} failed`);
 
               // Finalize upload
               await this.uploadRepository.update(uploadId, {
@@ -114,9 +136,10 @@ export class CsvProcessor {
                 failed_rows: failedRows,
               });
 
-              // Remove temporary file
+              // Remove temporary file only if it's not a sample file
+              if (isTemporary) {
               fs.unlinkSync(filePath);
-              console.log('🗑️  Temporary file removed');
+              }
 
               resolve({ processedRows, failedRows });
             } catch (error) {
@@ -183,7 +206,8 @@ export class CsvProcessor {
 
   private parseDate(dateStr: string): Date | null {
     try {
-      // Formato: M/D/YYYY
+      // Try format: M/D/YYYY (original CSV)
+      if (dateStr.includes('/')) {
       const parts = dateStr.split('/');
       if (parts.length !== 3) return null;
 
@@ -206,6 +230,16 @@ export class CsvProcessor {
       }
 
       return new Date(year, month, day);
+      }
+      
+      // Try format: YYYY-MM-DD (exported CSV)
+      if (dateStr.includes('-')) {
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return null;
+        return date;
+      }
+
+      return null;
     } catch {
       return null;
     }

@@ -62,6 +62,7 @@ export class UploadsController {
         uploadId: upload.id,
         filePath: file.path,
         totalRows: totalRows,
+        isTemporary: true, // Uploaded files are temporary
       },
     } as any).catch((error) => {
       console.error('❌ CSV processing error:', error);
@@ -141,6 +142,7 @@ export class UploadsController {
         uploadId: upload.id,
         filePath: sampleFilePath,
         totalRows: totalRows,
+        isTemporary: false, // Sample file should NOT be deleted
       },
     } as any).catch((error) => {
       console.error('❌ Sample CSV processing error:', error);
@@ -174,15 +176,23 @@ export class UploadsController {
 
   private async countCsvRows(filePath: string): Promise<number> {
     return new Promise((resolve, reject) => {
-      let count = 0;
+      let lineCount = 0;
       const stream = fs.createReadStream(filePath);
 
       stream.on('data', (chunk) => {
-        count += chunk.toString().split('\n').length;
+        // Count newline characters in the chunk
+        for (let i = 0; i < chunk.length; i++) {
+          if (chunk[i] === 10) { // ASCII code for \n
+            lineCount++;
+          }
+        }
       });
 
       stream.on('end', () => {
-        resolve(Math.max(0, count - 1)); // Subtract header
+        // lineCount is the number of \n characters
+        // The file structure is: header\ndata1\ndata2\n...dataN or dataN (last line may not have \n)
+        // So we don't subtract anything - the CSV parser will skip the header automatically
+        resolve(lineCount);
       });
 
       stream.on('error', reject);

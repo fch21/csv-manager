@@ -41,9 +41,9 @@ export class UploadsService {
   async clearAll(): Promise<void> {
     // Delete in order: products -> exchange_rates -> uploads
     // This respects foreign key constraints
-    await this.productRepository.delete({});
-    await this.exchangeRateRepository.delete({});
-    await this.uploadRepository.delete({});
+    await this.productRepository.clear();
+    await this.exchangeRateRepository.clear();
+    await this.uploadRepository.clear();
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import '../config/api_config.dart';
 import '../models/upload.dart';
@@ -9,6 +10,63 @@ import '../models/analytics.dart';
 
 class ApiService {
   final http.Client _client = http.Client();
+  final Dio _dio = Dio();
+
+  Future<String> uploadCsvWithProgress(
+    PlatformFile file,
+    Function(int sent, int total)? onProgress,
+  ) async {
+    try {
+      FormData formData;
+      
+      // On web, use bytes. On other platforms, use path
+      if (kIsWeb) {
+        if (file.bytes != null) {
+          formData = FormData.fromMap({
+            'file': MultipartFile.fromBytes(
+              file.bytes!,
+              filename: file.name,
+            ),
+          });
+        } else {
+          throw Exception('File bytes not available');
+        }
+      } else {
+        if (file.path != null) {
+          formData = FormData.fromMap({
+            'file': await MultipartFile.fromFile(file.path!, filename: file.name),
+          });
+        } else {
+          throw Exception('File path not available');
+        }
+      }
+
+      final response = await _dio.post(
+        '${ApiConfig.baseUrl}/uploads',
+        data: formData,
+        options: Options(
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+          sendTimeout: Duration(seconds: 300), // 5 minutes for large files
+          receiveTimeout: Duration(seconds: 60),
+        ),
+        onSendProgress: (sent, total) {
+          if (onProgress != null) {
+            onProgress(sent, total);
+          }
+        },
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        return response.data['uploadId'] as String;
+      } else {
+        throw Exception('Upload failed: ${response.data}');
+      }
+    } catch (e) {
+      throw Exception('Upload error: $e');
+    }
+  }
 
   Future<String> uploadCsv(PlatformFile file) async {
     try {

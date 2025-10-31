@@ -133,7 +133,7 @@ export class ProductsService {
     }
   }
 
-  async exportToCsv(query: GetProductsDto, currency: string = 'USD'): Promise<string> {
+  async exportToCsv(query: GetProductsDto): Promise<string> {
     // Get all products with filters (no pagination for export)
     const { name, minPrice, maxPrice, expirationFrom, expirationTo, sortBy, sortOrder } = query;
 
@@ -173,31 +173,84 @@ export class ProductsService {
 
     const products = await queryBuilder.getMany();
 
-    // Generate CSV
-    const headers = ['Name', 'Price (USD)', `Price (${currency})`, 'Expiration Date'];
-    const csvRows = [headers.join(',')];
+    // Collect all available currencies from exchange rates
+    const allCurrencies = new Set<string>();
+    products.forEach((product) => {
+      product.upload?.exchange_rates?.forEach((rate) => {
+        allCurrencies.add(rate.currency_code);
+      });
+    });
+
+    // Sort currencies (USD first, then alphabetically)
+    const sortedCurrencies = Array.from(allCurrencies).sort((a, b) => {
+      if (a === 'USD') return -1;
+      if (b === 'USD') return 1;
+      return a.localeCompare(b);
+    });
+
+    // Generate CSV with all currencies using semicolon separator
+    const headers = ['name', ...sortedCurrencies.map(c => `price (${c.toLowerCase()})`), 'expiration'];
+    const csvRows = [headers.join(';')];
 
     products.forEach((product) => {
-      const priceInUsd = Number(product.price);
-      let priceInCurrency = priceInUsd;
+      try {
+        // Validate product data before exporting
+        if (!product.name || product.price === undefined || product.price === null || !product.expiration_date) {
+          console.warn('Skipping invalid product in export:', product.id);
+          return; // Skip this product
+        }
 
-      // Find conversion rate for selected currency
-      const rate = product.upload?.exchange_rates?.find(
-        (r) => r.currency_code === currency,
-      );
+        const priceInUsd = Number(product.price);
+        if (isNaN(priceInUsd) || priceInUsd < 0) {
+          console.warn('Skipping product with invalid price:', product.id);
+          return; // Skip this product
+        }
 
-      if (rate) {
-        priceInCurrency = priceInUsd * Number(rate.rate);
+        const conversions = this.calculateConversions(
+          priceInUsd,
+          product.upload?.exchange_rates || [],
+        );
+
+        const prices = sortedCurrencies.map((currency) => {
+          const price = conversions[currency] || priceInUsd;
+          return `$${price.toFixed(2)}`; // Add $ prefix to match original format
+        });
+
+        // Format date as M/D/YYYY to match original format (avoid timezone issues)
+        const dateStr = product.expiration_date.toString();
+        let formattedDate: string;
+        
+        if (dateStr.includes('-')) {
+          // ISO format: YYYY-MM-DD
+          const [year, month, day] = dateStr.split('T')[0].split('-');
+          formattedDate = `${parseInt(month)}/${parseInt(day)}/${year}`;
+        } else {
+          // Fallback: use Date object
+          const date = new Date(product.expiration_date);
+          formattedDate = `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+        }
+
+        // Escape name properly: wrap in quotes if contains semicolon, quotes, or newlines
+        const escapedName = product.name.trim().replace(/"/g, '""');
+        if (!escapedName) {
+          console.warn('Skipping product with empty name:', product.id);
+          return; // Skip this product
+        }
+        
+        const needsQuotes = escapedName.includes(';') || escapedName.includes('"') || escapedName.includes('\n') || escapedName.includes(',');
+        const safeName = needsQuotes ? `"${escapedName}"` : escapedName;
+
+        const row = [
+          safeName,
+          ...prices,
+          formattedDate,
+        ];
+
+        csvRows.push(row.join(';'));
+      } catch (error) {
+        console.error('Error exporting product:', product.id, error);
+        // Skip this product and continue
       }
-
-      const row = [
-        `"${product.name.replace(/"/g, '""')}"`, // Escape quotes
-        priceInUsd.toFixed(2),
-        priceInCurrency.toFixed(2),
-        product.expiration_date,
-      ];
-
-      csvRows.push(row.join(','));
     });
 
     return csvRows.join('\n');

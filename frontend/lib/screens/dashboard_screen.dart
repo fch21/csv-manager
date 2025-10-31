@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:file_picker/file_picker.dart';
 import '../providers/analytics_provider.dart';
 import '../providers/theme_provider.dart';
+import '../providers/upload_provider.dart';
+import '../models/upload.dart';
 import '../widgets/metric_card.dart';
 import '../widgets/skeleton_loader.dart';
-import 'upload_screen.dart';
 import 'products_screen.dart';
 import '../services/api_service.dart';
 
@@ -20,6 +22,8 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   final ApiService _apiService = ApiService();
   bool _isLoadingSample = false;
+  double _uploadProgress = 0.0;
+  bool _isUploading = false;
 
   @override
   void initState() {
@@ -59,21 +63,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           IconButton(
             icon: const Icon(Icons.upload_file),
             tooltip: 'Upload CSV',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const UploadScreen()),
-              );
-            },
+            onPressed: _pickAndUploadFile,
           ),
           IconButton(
             icon: const Icon(Icons.list),
             tooltip: 'View Products',
-            onPressed: () {
-              Navigator.push(
+            onPressed: () async {
+              await Navigator.push(
                 context,
                 MaterialPageRoute(builder: (context) => const ProductsScreen()),
               );
+              // Refresh analytics when returning
+              if (mounted) {
+                Provider.of<AnalyticsProvider>(context, listen: false).loadAnalytics();
+              }
             },
           ),
           IconButton(
@@ -114,11 +117,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             return _buildErrorState(provider.error!, provider);
           }
 
-          if (provider.analytics == null) {
+          final analytics = provider.analytics;
+
+          // Show onboarding if no products exist
+          if (analytics == null || analytics.totalProducts == 0) {
             return _buildEmptyState();
           }
 
-          final analytics = provider.analytics!;
           return RefreshIndicator(
             onRefresh: () => provider.loadAnalytics(),
             child: SingleChildScrollView(
@@ -254,7 +259,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         widthFactor: normalizedWidth,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0b1327),
+                            color: const Color(0xFFa6cde9),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -367,14 +372,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const UploadScreen(),
-                  ),
-                );
-              },
+              onPressed: _pickAndUploadFile,
               icon: const Icon(Icons.upload_file, size: 20),
               label: const Text('Upload CSV File'),
               style: ElevatedButton.styleFrom(
@@ -384,13 +382,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+                await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) => const ProductsScreen(),
                   ),
                 );
+                // Refresh analytics when returning
+                if (mounted) {
+                  Provider.of<AnalyticsProvider>(context, listen: false).loadAnalytics();
+                }
               },
               icon: const Icon(Icons.list_alt, size: 20),
               label: const Text('View All Products'),
@@ -454,72 +456,398 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildEmptyState() {
     return Center(
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 500),
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Icon(Icons.dashboard_outlined, size: 80, color: Colors.grey[400]),
-            const SizedBox(height: 24),
-            Text(
-              'No Data Available',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Get started by uploading your CSV file or try the sample data',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
-                  ),
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const UploadScreen()),
-                );
-              },
-              icon: const Icon(Icons.upload_file),
-              label: const Text('Upload CSV File'),
-              style: ElevatedButton.styleFrom(
+        child: Container(
+          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.6),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Hero Icon
+              Container(
                 padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox(
+                  height: MediaQuery.of(context).size.height * 0.2,
+                  child: Image.asset('assets/images/favicon.png'),
+                ),
+              ).animate().scale(duration: 600.ms, curve: Curves.easeOutBack),
+              
+              const SizedBox(height: 32),
+              
+              // Welcome Title
+              Text(
+                'Welcome to CSV Manager',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ).animate().fadeIn(duration: 600.ms, delay: 200.ms),
+              
+              const SizedBox(height: 16),
+              
+              // Description
+              Text(
+                'A powerful tool to upload, process, and manage your CSV files with ease',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Colors.grey[600],
+                      height: 1.5,
+                    ),
+              ).animate().fadeIn(duration: 600.ms, delay: 300.ms),
+              
+              const SizedBox(height: 40),
+              
+              // Features
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 24,
+                runSpacing: 16,
+                children: [
+                  _buildFeatureChip(Icons.upload_file, 'CSV Upload'),
+                  _buildFeatureChip(Icons.filter_list, 'Smart Filtering'),
+                  _buildFeatureChip(Icons.currency_exchange, '6 Currencies'),
+                  _buildFeatureChip(Icons.edit, 'Edit Products'),
+                  _buildFeatureChip(Icons.file_download, 'Export Data'),
+                ].asMap().entries.map((entry) {
+                  return entry.value.animate().fadeIn(
+                    duration: 400.ms, 
+                    delay: (400 + entry.key * 100).ms
+                  );
+                }).toList(),
               ),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _isLoadingSample ? null : _loadSampleData,
-              icon: _isLoadingSample
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.science),
-              label: Text(_isLoadingSample ? 'Loading Sample...' : 'Use Sample Data'),
-              style: OutlinedButton.styleFrom(
+              
+              const SizedBox(height: 48),
+              
+              // Action Buttons
+              Container(
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _pickAndUploadFile,
+                      icon: const Icon(Icons.upload_file, size: 24),
+                      label: const Text('Upload Your CSV File'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.all(20),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                    ).animate().fadeIn(duration: 600.ms, delay: 600.ms).slideY(begin: 0.3, end: 0),
+                    
+                    const SizedBox(height: 16),
+                    
+                    OutlinedButton.icon(
+                      onPressed: _isLoadingSample ? null : _loadSampleData,
+                      icon: _isLoadingSample
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.science, size: 24),
+                      label: Text(_isLoadingSample ? 'Loading Sample...' : 'Try Sample Data'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.all(20),
+                        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                    ).animate().fadeIn(duration: 600.ms, delay: 700.ms).slideY(begin: 0.3, end: 0),
+                  ],
+                ),
+              ),
+              
+              const SizedBox(height: 24),
+              
+              // Sample Data Note
+              Container(
                 padding: const EdgeInsets.all(16),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Sample data includes ~200 products for testing',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Colors.grey[500],
-                    fontStyle: FontStyle.italic,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
                   ),
-            ),
-          ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Text(
+                        'Sample includes the data.csv file for testing all features',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                ),
+              ).animate().fadeIn(duration: 600.ms, delay: 800.ms),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Widget _buildFeatureChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickAndUploadFile() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv'],
+        withData: true,
+      );
+
+      if (result == null || result.files.isEmpty) {
+        return; // User cancelled
+      }
+
+      final file = result.files.first;
+      
+      if (!mounted) return;
+
+      // Reset upload progress
+      setState(() {
+        _uploadProgress = 0.0;
+        _isUploading = true;
+      });
+
+      // Show progress dialog
+      _showUploadProgressDialog();
+
+      // Upload file with real progress callback
+      final uploadId = await _apiService.uploadCsvWithProgress(file, (sent, total) {
+        if (mounted) {
+          setState(() {
+            _uploadProgress = sent / total;
+          });
+        }
+      });
+
+      if (!mounted) return;
+
+      // Change to processing mode and initialize provider with upload info
+      setState(() {
+        _isUploading = false;
+      });
+
+      // Initialize upload provider with basic info before polling
+      final uploadProvider = Provider.of<UploadProvider>(context, listen: false);
+      uploadProvider.updateCurrentUpload(
+        Upload(
+          id: uploadId,
+          filename: file.name,
+          status: 'processing',
+          totalRows: 0, // Will be updated by polling
+          processedRows: 0,
+          failedRows: 0,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+      );
+
+      // Now poll for processing progress
+      await _pollUploadProgress(uploadId);
+
+      if (!mounted) return;
+
+      // Close progress dialog
+      Navigator.of(context).pop();
+
+      // Show success and refresh
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('File processed successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      // Refresh analytics
+      Provider.of<AnalyticsProvider>(context, listen: false).loadAnalytics();
+    } catch (e) {
+      if (!mounted) return;
+      
+      setState(() {
+        _isUploading = false;
+      });
+      
+      // Close progress dialog if open
+      Navigator.of(context).pop();
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Upload error: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _showUploadProgressDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Consumer<UploadProvider>(
+            builder: (context, provider, child) {
+              return Text(_isUploading ? 'Uploading File' : 'Processing Data');
+            },
+          ),
+          content: Consumer<UploadProvider>(
+            builder: (context, provider, child) {
+              // Upload Progress (HTTP Transfer)
+              if (_isUploading) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.cloud_upload, size: 48, color: Colors.blue),
+                    const SizedBox(height: 16),
+                    LinearProgressIndicator(
+                      value: _uploadProgress,
+                      backgroundColor: Colors.grey[200],
+                      valueColor: const AlwaysStoppedAnimation<Color>(Colors.blue),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Uploading: ${(_uploadProgress * 100).toStringAsFixed(1)}%',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Transferring file to server...',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.grey,
+                          ),
+                    ),
+                  ],
+                );
+              }
+              
+              // Processing Progress
+              final upload = provider.currentUpload;
+              if (upload == null) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: const [
+                    Icon(Icons.data_usage, size: 48, color: Colors.green),
+                    SizedBox(height: 16),
+                    CircularProgressIndicator(),
+                    SizedBox(height: 12),
+                    Text('Starting processing...'),
+                  ],
+                );
+              }
+
+              final progress = upload.totalRows > 0
+                  ? (upload.processedRows / upload.totalRows * 100).toStringAsFixed(1)
+                  : '0.0';
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.data_usage, size: 48, color: Colors.green),
+                  const SizedBox(height: 16),
+                  LinearProgressIndicator(
+                    value: upload.totalRows > 0
+                        ? upload.processedRows / upload.totalRows
+                        : 0,
+                    backgroundColor: Colors.grey[200],
+                    valueColor: const AlwaysStoppedAnimation<Color>(Colors.green),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Processing: $progress%',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${NumberFormat('#,###').format(upload.processedRows)} / ${NumberFormat('#,###').format(upload.totalRows)} rows',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Colors.grey,
+                        ),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pollUploadProgress(String uploadId) async {
+    const maxPolls = 600; // 5 minutes max (600 * 300ms = 180s)
+    int pollCount = 0;
+    
+    final uploadProvider = Provider.of<UploadProvider>(context, listen: false);
+    
+    while (pollCount < maxPolls) {
+      // Fetch immediately on first iteration, then wait
+      if (pollCount > 0) {
+        await Future.delayed(const Duration(milliseconds: 300));
+      }
+      
+      if (!mounted) break;
+
+      try {
+        final upload = await _apiService.getUploadStatus(uploadId);
+        
+        // Update upload provider for the UI
+        uploadProvider.updateCurrentUpload(upload);
+
+        // Check if completed or failed
+        if (upload.status == 'completed' || upload.status == 'failed') {
+          break;
+        }
+        
+        pollCount++;
+      } catch (e) {
+        print('Error polling upload status: $e');
+        // Don't break on error, retry
+        pollCount++;
+      }
+    }
   }
 
   Future<void> _loadSampleData() async {

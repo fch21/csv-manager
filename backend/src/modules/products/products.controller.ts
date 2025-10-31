@@ -21,10 +21,9 @@ export class ProductsController {
   @Get('export/csv')
   async exportCsv(
     @Query() query: GetProductsDto,
-    @Query('currency') currency: string = 'USD',
     @Res() res: Response,
   ) {
-    const csvData = await this.productsService.exportToCsv(query, currency);
+    const csvData = await this.productsService.exportToCsv(query);
     
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename=products.csv');
