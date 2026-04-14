@@ -2,14 +2,6 @@
 
 A full-stack application for uploading, processing, and managing large CSV datasets with multi-currency support and real-time progress tracking. Built with NestJS and Flutter Web.
 
-## Live Demo
-
-- **Frontend:** https://csv-manager-7f9v4eh5d-fernandos-projects-16ecc33b.vercel.app/
-- **Backend API:** https://csv-manager-api.onrender.com
-- **Video Walkthrough:** https://drive.google.com/file/d/1TkDafbwUmigRHbFx-5OnP7UWR7mONXrP/view?usp=sharing
-
-> Free tier services may take ~30 seconds to wake up on first access.
-
 ## Features
 
 ### CSV Processing
